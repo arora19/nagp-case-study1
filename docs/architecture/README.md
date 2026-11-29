@@ -8,11 +8,7 @@ Lambda function. Five FastAPI microservices run on ECS Fargate behind an interna
 Balancer. PostgreSQL is the relational source of truth, while DynamoDB stores calculated analytics
 and recommendation state.
 
-![Activityual final AWS architecture](activityual-aws-architecture.svg)
-
-Download or edit the corresponding
-[draw.io source](activityual-aws-architecture.drawio). The vector diagram reflects the final
-deployment rather than the earlier CloudFront or internet-facing ALB proposals.
+![Activityual AWS architecture](activityual-aws-architecture.svg)
 
 ```
 Browser
@@ -36,7 +32,8 @@ API Gateway HTTP API
 
 The Activityual VPC spans two Availability Zones and contains six subnets:
 
-- Two public subnets for the Internet Gateway and NAT Gateway routing layer.
+- Two public subnets. The NAT Gateway resides in the first, and their route tables use the
+  VPC-attached Internet Gateway.
 - Two private application subnets for ECS tasks, the internal ALB, the API Gateway VPC link, and
   the VPC-attached activity processor Lambda.
 - Two isolated database subnets for RDS PostgreSQL.
@@ -87,8 +84,8 @@ to DynamoDB.
 The SvelteKit static build is stored in a private S3 bucket with public access blocked. The API
 Gateway default route invokes `activityual-frontend`, which reads the requested asset from S3.
 Extensionless paths return `index.html` so direct SPA navigation works. `/api` and `/api/{proxy+}`
-use the VPC link and internal ALB instead. Authorization headers, methods, query strings, and bodies
-are forwarded to the microservices, where the existing JWT validation remains authoritative.
+are routed through the VPC link and internal ALB. Authorization headers, methods, query strings,
+and bodies are forwarded to the microservices, where JWT validation remains authoritative.
 
 ## Identity, secrets, and monitoring
 
@@ -101,16 +98,14 @@ source code. RDS-managed master credentials are not used by the running services
 CloudWatch collects ECS, Lambda, API Gateway, ALB, EventBridge, RDS, and DynamoDB logs or native
 metrics. The Activityual dashboard covers service CPU and memory, task counts, request volume,
 latency, HTTP errors, unhealthy targets, Lambda activity, EventBridge failures, database load, and
-DynamoDB throttling. Alarms cover the implemented API, target-health, Lambda, and EventBridge
-failure signals. Log groups used by the application have short retention periods where configured.
+DynamoDB throttling. Alarms cover API, target-health, Lambda, and EventBridge failure signals. Log
+groups used by the application have short retention periods where configured.
 
-## Implemented limitations
+## Architecture limitations
 
-- CloudFront was not deployed because distribution creation was blocked by an AWS account
-  verification restriction. There is no global CDN caching.
 - Viewer HTTPS terminates at API Gateway. The VPC link, internal ALB, and ECS services communicate
   over private HTTP, so the deployment does not claim end-to-end TLS.
-- EventBridge is used instead of SQS. Queue-depth monitoring is therefore not applicable;
-  EventBridge invocation failures are monitored instead.
-- Monitoring uses the native metrics and alarms that were implemented. It does not claim custom
-  failed-login metrics or a custom service restart-count metric.
+- The event pipeline has no queue, so queue-depth monitoring is not applicable. EventBridge
+  invocation failures are monitored.
+- Monitoring covers native AWS metrics and alarms. Custom failed-login and service restart-count
+  metrics are not present.

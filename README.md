@@ -71,9 +71,6 @@ for the complete request flow, networking, security boundaries, and implementati
 
 ![Activityual AWS architecture](docs/architecture/activityual-aws-architecture.svg)
 
-The diagram is also available as an editable
-[draw.io source](docs/architecture/activityual-aws-architecture.drawio).
-
 ## Microservices
 
 | Service | Port | Responsibility |
