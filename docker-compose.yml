@@ -1,0 +1,142 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-activityual}
+      POSTGRES_USER: ${POSTGRES_USER:-activityual}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-activityual_dev_password}
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  dynamodb-local:
+    image: amazon/dynamodb-local:2.5.3
+    command: ["-jar", "DynamoDBLocal.jar", "-inMemory", "-sharedDb"]
+    ports:
+      - "8000:8000"
+
+  migrate:
+    build:
+      context: .
+      dockerfile: services/auth-service/Dockerfile
+    command: ["alembic", "upgrade", "head"]
+    environment: &app-environment
+      DATABASE_URL: ${DATABASE_URL:-postgresql+psycopg://activityual:activityual_dev_password@postgres:5432/activityual}
+      JWT_SECRET: ${JWT_SECRET:-replace-this-development-secret-before-deployment}
+      JWT_ALGORITHM: ${JWT_ALGORITHM:-HS256}
+      JWT_EXPIRATION_MINUTES: ${JWT_EXPIRATION_MINUTES:-60}
+      EVENT_PUBLISHER_MODE: ${EVENT_PUBLISHER_MODE:-local}
+      EVENT_BUS_NAME: ${EVENT_BUS_NAME:-default}
+      AWS_REGION: ${AWS_REGION:-ap-south-1}
+      AWS_ACCESS_KEY_ID: ${AWS_ACCESS_KEY_ID:-local}
+      AWS_SECRET_ACCESS_KEY: ${AWS_SECRET_ACCESS_KEY:-local}
+      DYNAMODB_ENDPOINT_URL: ${DYNAMODB_ENDPOINT_URL:-http://dynamodb-local:8000}
+      DYNAMODB_TABLE_NAME: ${DYNAMODB_TABLE_NAME:-ActivityualInsights}
+      RECOMMENDATION_TIMEZONE: ${RECOMMENDATION_TIMEZONE:-Asia/Kolkata}
+      FRONTEND_ORIGINS: ${FRONTEND_ORIGINS:-http://localhost:5173}
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  dynamodb-init:
+    build:
+      context: .
+      dockerfile: services/analytics-service/Dockerfile
+    command: ["python", "scripts/init_dynamodb.py"]
+    environment: *app-environment
+    depends_on:
+      dynamodb-local:
+        condition: service_started
+
+  auth-service:
+    build:
+      context: .
+      dockerfile: services/auth-service/Dockerfile
+    environment: *app-environment
+    ports:
+      - "5001:5001"
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+
+  activity-service:
+    build:
+      context: .
+      dockerfile: services/activity-service/Dockerfile
+    environment: *app-environment
+    ports:
+      - "5002:5002"
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+      dynamodb-init:
+        condition: service_completed_successfully
+
+  tracking-service:
+    build:
+      context: .
+      dockerfile: services/tracking-service/Dockerfile
+    environment: *app-environment
+    ports:
+      - "5003:5003"
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+      dynamodb-init:
+        condition: service_completed_successfully
+
+  analytics-service:
+    build:
+      context: .
+      dockerfile: services/analytics-service/Dockerfile
+    environment: *app-environment
+    ports:
+      - "5004:5004"
+    depends_on:
+      dynamodb-init:
+        condition: service_completed_successfully
+
+  recommendation-service:
+    build:
+      context: .
+      dockerfile: services/recommendation-service/Dockerfile
+    environment: *app-environment
+    ports:
+      - "5005:5005"
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+      dynamodb-init:
+        condition: service_completed_successfully
+
+  frontend:
+    build:
+      context: ./frontend/activityual-web
+      args:
+        PUBLIC_AUTH_API_URL: ${PUBLIC_AUTH_API_URL:-http://localhost:5001}
+        PUBLIC_ACTIVITY_API_URL: ${PUBLIC_ACTIVITY_API_URL:-http://localhost:5002}
+        PUBLIC_TRACKING_API_URL: ${PUBLIC_TRACKING_API_URL:-http://localhost:5003}
+        PUBLIC_ANALYTICS_API_URL: ${PUBLIC_ANALYTICS_API_URL:-http://localhost:5004}
+        PUBLIC_RECOMMENDATION_API_URL: ${PUBLIC_RECOMMENDATION_API_URL:-http://localhost:5005}
+    ports:
+      - "5173:80"
+    depends_on:
+      auth-service:
+        condition: service_started
+      activity-service:
+        condition: service_started
+      tracking-service:
+        condition: service_started
+      analytics-service:
+        condition: service_started
+      recommendation-service:
+        condition: service_started
+
+volumes:
+  postgres-data:

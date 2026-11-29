@@ -1,0 +1,26 @@
+[project]
+name = "activityual"
+version = "0.2.0"
+description = "Backend services for the Activityual habit tracking case study"
+requires-python = ">=3.12"
+dependencies = [
+  "alembic==1.14.1",
+  "bcrypt==4.2.1",
+  "boto3==1.35.99",
+  "email-validator==2.2.0",
+  "fastapi==0.115.8",
+  "psycopg[binary]==3.2.4",
+  "pydantic==2.10.6",
+  "pydantic-settings==2.7.1",
+  "PyJWT==2.10.1",
+  "sqlalchemy==2.0.38",
+  "uvicorn[standard]==0.34.0",
+]
+
+[build-system]
+requires = ["setuptools>=75"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools.packages.find]
+where = [".", "functions/activity-processor"]
+include = ["shared*", "activity_processor*"]
