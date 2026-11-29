@@ -8,6 +8,12 @@ Lambda function. Five FastAPI microservices run on ECS Fargate behind an interna
 Balancer. PostgreSQL is the relational source of truth, while DynamoDB stores calculated analytics
 and recommendation state.
 
+![Activityual final AWS architecture](activityual-aws-architecture.svg)
+
+Download or edit the corresponding
+[draw.io source](activityual-aws-architecture.drawio). The vector diagram reflects the final
+deployment rather than the earlier CloudFront or internet-facing ALB proposals.
+
 ```
 Browser
   |

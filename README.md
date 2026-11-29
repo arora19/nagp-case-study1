@@ -69,6 +69,11 @@ The VPC spans two Availability Zones and contains two public, two private applic
 isolated database subnets. See the [AWS architecture documentation](docs/architecture/README.md)
 for the complete request flow, networking, security boundaries, and implementation limitations.
 
+![Activityual AWS architecture](docs/architecture/activityual-aws-architecture.svg)
+
+The diagram is also available as an editable
+[draw.io source](docs/architecture/activityual-aws-architecture.drawio).
+
 ## Microservices
 
 | Service | Port | Responsibility |
